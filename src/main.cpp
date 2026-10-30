@@ -4,6 +4,7 @@
 #include "dll_proxy/dll_proxy.hpp"
 #include "gui/gui.hpp"
 #include "gui/renderer.hpp"
+#include "hades2/bink_markers/bink_markers.hpp"
 #include "hades2/hooks.hpp"
 #include "hades2/microsoft_store_symbols.hpp"
 #include "hooks/hooking.hpp"
@@ -35,6 +36,7 @@
 #include <PDB_ImageSectionStream.h>
 #include <PDB_InfoStream.h>
 #include <PDB_RawFile.h>
+#include <PDB_PublicSymbolStream.h>
 #include <PDB_TPIStream.h>
 
 // TODO: Make Debug builds work.
@@ -1452,6 +1454,7 @@ static void hook_ReadAllAnimationData()
 	if (call_it_once)
 	{
 		call_it_once = false;
+		big::hades::bink_markers::prepare_animation_data_load();
 		big::g_hooking->get_original<hook_ReadAllAnimationData>()();
 	}
 }
@@ -2558,6 +2561,26 @@ static void read_game_pdb()
 
 
 	const PDB::CoalescedMSFStream symbolRecordStream = dbiStream.CreateSymbolRecordStream(rawPdbFile);
+
+	const PDB::PublicSymbolStream publicSymbolStream = dbiStream.CreatePublicSymbolStream(rawPdbFile);
+	for (const PDB::HashRecord& hashRecord : publicSymbolStream.GetRecords())
+	{
+		const auto* record = publicSymbolStream.GetRecord(symbolRecordStream, hashRecord);
+		if (record->header.kind != PDB::CodeView::DBI::SymbolRecordKind::S_PUB32)
+		{
+			continue;
+		}
+
+		const std::string_view name = record->data.S_PUB32.name;
+		if (name != "??_7BookAnimation@sgg@@6B@" && name != "??_7SlideAnimation@sgg@@6B@")
+		{
+			continue;
+		}
+
+		const auto rva =
+		    imageSectionStream.ConvertSectionOffsetToRVA(record->data.S_PUB32.section, record->data.S_PUB32.offset);
+		big::hades2_insert_symbol_to_map(std::string(name), base_game_address + rva);
+	}
 
 	// read global symbols
 	const PDB::GlobalSymbolStream globalSymbolStream = dbiStream.CreateGlobalSymbolStream(rawPdbFile);

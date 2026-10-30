@@ -1,5 +1,6 @@
 #pragma once
 
+#include "hades2/bink_markers/bink_markers.hpp"
 #include "hades2/bink_rendering/bink_rendering.hpp"
 #include "hades2/disable_sgg_analytics/disable_sgg_analytics.hpp"
 #include "hades2/hades_lua.hpp"
@@ -29,6 +30,7 @@ namespace big::hades
 		    big::hades2_symbol_to_address["sgg::ForgeRenderer::PrintErrorMessageAndAssert"]);
 
 		sprite_outline::init_hooks();
+		bink_markers::init_hooks();
 		bink_rendering::init_hooks();
 		big::hades::lua::init_hooks();
 	}
