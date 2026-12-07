@@ -11,7 +11,9 @@ namespace big::hades2
 	};
 
 	// Current Microsoft Store address library for build 1.14.296
-	inline constexpr std::array<microsoft_store_symbol_rva, 131> microsoft_store_symbols{
+	inline constexpr std::array<microsoft_store_symbol_rva, 142> microsoft_store_symbols{
+	    microsoft_store_symbol_rva{"??_7BookAnimation@sgg@@6B@", 0x00'52'94'F0},
+	    microsoft_store_symbol_rva{"??_7SlideAnimation@sgg@@6B@", 0x00'52'97'D0},
 	    microsoft_store_symbol_rva{"FileStreamRead", 0x00'01'8C'20},
 	    microsoft_store_symbol_rva{"LZ4_decompress_safe", 0x00'36'7F'90},
 	    microsoft_store_symbol_rva{"Log::Write", 0x00'01'A6'D0},
@@ -50,13 +52,20 @@ namespace big::hades2
 	    microsoft_store_symbol_rva{"lua_load", 0x00'30'6E'00},
 	    microsoft_store_symbol_rva{"lua_pcallk", 0x00'30'6F'50},
 	    microsoft_store_symbol_rva{"lua_rawseti", 0x00'30'75'80},
+	    microsoft_store_symbol_rva{"nfcd_object_lookup", 0x00'2C'FC'00},
+	    microsoft_store_symbol_rva{"nfcd_to_string", 0x00'2C'FA'20},
 	    microsoft_store_symbol_rva{"sgg::Animation::SetColor", 0x00'24'58'80},
+	    microsoft_store_symbol_rva{"sgg::Animation::CheckMarkerExists", 0x00'07'CF'90},
+	    microsoft_store_symbol_rva{"sgg::Animation::GetDrawAngle", 0x00'24'69'60},
+	    microsoft_store_symbol_rva{"sgg::Animation::GetMarkerLocation", 0x00'24'8B'60},
 	    microsoft_store_symbol_rva{"sgg::Animation::SetRadius", 0x00'24'5B'50},
 	    microsoft_store_symbol_rva{"sgg::AnimationManager::MANAGERS", 0x00'83'BF'80},
 	    microsoft_store_symbol_rva{"sgg::App::Initialize", 0x00'06'37'B0},
 	    microsoft_store_symbol_rva{"sgg::AudioManager::LoadBank", 0x00'06'EB'70},
 	    microsoft_store_symbol_rva{"sgg::AudioManager::LoadVoiceBank", 0x00'06'F2'50},
 	    microsoft_store_symbol_rva{"sgg::BacktraceHandleException", 0x00'2E'DF'C0},
+	    microsoft_store_symbol_rva{"sgg::BookAnimation::GetFileNum", 0x00'25'EB'C0},
+	    microsoft_store_symbol_rva{"sgg::BookAnimation::GetMarkerOffset", 0x00'25'E9'00},
 	    microsoft_store_symbol_rva{"sgg::ConfigOptions::AudioMemoryPoolSize", 0x00'84'03'24},
 	    microsoft_store_symbol_rva{"sgg::ConfigOptions::AudioMemoryPoolVoiceSize", 0x00'84'02'D0},
 	    microsoft_store_symbol_rva{"sgg::ConfigOptions::DrawExtents", 0x00'84'06'9F},
@@ -107,6 +116,7 @@ namespace big::hades2
 	    microsoft_store_symbol_rva{"sgg::Player::HandleInput", 0x00'1B'CD'90},
 	    microsoft_store_symbol_rva{"sgg::Projectile::DrawExtents", 0x00'08'62'60},
 	    microsoft_store_symbol_rva{"sgg::Projectile::UpdateDetonation", 0x00'08'8A'40},
+	    microsoft_store_symbol_rva{"sgg::SGD_DeserializeAnimationData", 0x00'09'D6'F0},
 	    microsoft_store_symbol_rva{"sgg::ScriptAction::AddOutline", 0x00'20'FB'50},
 	    microsoft_store_symbol_rva{"sgg::ScriptAction::RemoveOutline", 0x00'20'FE'40},
 	    microsoft_store_symbol_rva{"sgg::ScriptArgs::Bool", 0x00'22'FC'C0},
@@ -119,6 +129,7 @@ namespace big::hades2
 	    microsoft_store_symbol_rva{"sgg::Thing::AddComponent", 0x00'28'CD'10},
 	    microsoft_store_symbol_rva{"sgg::Thing::DrawExtents", 0x00'28'D3'B0},
 	    microsoft_store_symbol_rva{"sgg::Thing::DrawOutline", 0x00'28'D3'20},
+	    microsoft_store_symbol_rva{"sgg::Thing::GetZLocation", 0x00'28'F0'B0},
 	    microsoft_store_symbol_rva{"sgg::Thing::GetLocation", 0x00'28'EF'70},
 	    microsoft_store_symbol_rva{"sgg::Thing::HasModelAnimation", 0x00'28'E3'A0},
 	    microsoft_store_symbol_rva{"sgg::Thing::ShiftLocation", 0x00'28'EE'80},
