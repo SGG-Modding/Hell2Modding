@@ -1,8 +1,19 @@
 #pragma once
 
+#include <EASTL/hash_map.h>
 #include <EASTL/vector.h>
 #include <EASTL/optional.h>
 #include <EASTL/hash_set.h>
+
+struct granny_file;
+struct granny_file_info;
+struct granny_model;
+
+namespace granny
+{
+	struct mesh_binding;
+	struct track_mask;
+} // namespace granny
 
 namespace Vectormath
 {
@@ -106,6 +117,49 @@ namespace sgg
 	{
 		unsigned int mId;
 	};
+
+	inline bool operator==(const HashGuid& a, const HashGuid& b)
+	{
+		return a.mId == b.mId;
+	}
+
+	inline bool operator!=(const HashGuid& a, const HashGuid& b)
+	{
+		return a.mId != b.mId;
+	}
+} // namespace sgg
+
+namespace eastl
+{
+	// `sgg::HashGuid` is the engine's interned-string key type.
+	//
+	// The game does not use stock EASTL's generic hashing for it: the mix is
+	// inlined in `sgg::Granny3D::LoadModelData` (and reproduced in
+	// `draw.cpp`'s bucket walk).  Inserting a node into the engine's
+	// `eastl::hash_map<HashGuid, ...>` through any other hash would land it
+	// in a bucket the engine never probes, so the mix has to match exactly:
+	//
+	//   h = 2146121005 * (id ^ (id >> 16))
+	//   h = -2073254261 * (h ^ (h >> 15))
+	//   h = h ^ (h >> 16)
+	//
+	// The container then reduces it modulo the bucket count.
+	template<>
+	struct hash<sgg::HashGuid>
+	{
+		size_t operator()(const sgg::HashGuid& guid) const
+		{
+			uint32_t h = guid.mId;
+			h          = ((h >> 16) ^ h) * 0x7FEB352Du;
+			h          = ((h >> 15) ^ h) * 0x846CA68Bu;
+			h          = (h >> 16) ^ h;
+			return static_cast<size_t>(h);
+		}
+	};
+} // namespace eastl
+
+namespace sgg
+{
 
 	enum SortMode : __int8
 	{
@@ -965,4 +1019,77 @@ namespace sgg
 		bool mFixGeometryWithZ;
 		bool mAllow3DShadow;
 	};*/
+
+	struct MeshBoneBound
+	{
+		unsigned char mData[0x20];
+	};
+
+	struct GrannyMeshBinding
+	{
+		granny::mesh_binding* mMeshBindingPtr;
+		int* mMeshToBoneIndices;
+		int mBindingCount;
+		eastl::vector<MeshBoneBound> mBoneBounds;
+	};
+
+	struct GrannyMeshData
+	{
+		GrannyMeshBinding mMeshBinding;
+		unsigned int mVertexOffset;
+		unsigned int mIndexOffset;
+		unsigned int mIndexCount;
+		unsigned int mVertexCount;
+		HashGuid mTextureName;
+		unsigned int mTextureHandle;
+		HashGuid mName;
+		uint8_t mType;  // sgg::GrannyMeshType: 0 Normal, 1 Outline, 2 Shadow
+	};
+
+	struct GrannySkeletonNode
+	{
+		HashGuid BoneName;
+		int ParentIndex;
+		eastl::vector<int> ChildrenIndex;
+	};
+
+	struct __declspec(align(16)) ModelData
+	{
+		eastl::vector<GrannyMeshData> mMeshes;
+		unsigned int mTriCount;
+		unsigned int mBoneCount;
+		// unimplemented type sgg::Texture2D*
+		void* OutlineMaskTexturePtr;
+		// unimplemented type sgg::Texture2D*
+		void* OutlineNormalsTexturePtr;
+		eastl::hash_map<HashGuid, granny::track_mask*> mMasks;
+		eastl::vector<GrannySkeletonNode> mSkeletonNodes;
+		Vectormath::SSE::Vector3 mMinVertex;
+		Vectormath::SSE::Vector3 mMaxVertex;
+		bool mHasShadowMesh;
+		bool isTempModel;
+	};
+
+	struct __declspec(align(8)) GrannyFile
+	{
+		granny_file* mFile;
+		granny_file_info* mFileInfo;
+		granny_model* mModel;
+		bool isUsingTempModel;
+	};
+
+	// sgg::Granny3D::mModelFiles
+	using GrannyFileMap = eastl::hash_map<HashGuid, GrannyFile>;
+	// sgg::Granny3D::mModelData
+	using ModelDataMap  = eastl::hash_map<HashGuid, ModelData>;
+
+	static_assert(sizeof(MeshBoneBound) == 0x20);
+	static_assert(sizeof(GrannyMeshBinding) == 0x30);
+	static_assert(sizeof(GrannyMeshData) == 0x50);
+	static_assert(sizeof(GrannySkeletonNode) == 0x20);
+	static_assert(sizeof(GrannyFile) == 0x20);
+
+	static_assert(sizeof(ModelData) == 0xB0);
+	static_assert(sizeof(ModelDataMap) == 0x30);
+	static_assert(sizeof(GrannyFileMap) == 0x30);
 } // namespace sgg
