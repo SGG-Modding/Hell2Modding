@@ -232,12 +232,11 @@ namespace lua::hades::data
 	// ```
 	static bool copy_model_with_new_textures(const std::string& stock_entry, const std::string& new_entry, sol::table mesh_name_texture_name_table)
 	{
-		static auto Lookup = *big::hades2_symbol_to_address["sgg::HashGuid::Lookup"].as_func<sgg::HashGuid*(sgg::HashGuid*, const char*, size_t)>();
 		static auto StringIntern = *big::hades2_symbol_to_address["sgg::HashGuid::StringIntern"].as_func<uint32_t(const char*, size_t)>();
 
 		auto files_addr = big::hades2_symbol_to_address["sgg::Granny3D::mModelFiles"];
 		auto mdata_addr = big::hades2_symbol_to_address["sgg::Granny3D::mModelData"];
-		if (!Lookup || !StringIntern || !files_addr || !mdata_addr)
+		if (!StringIntern || !files_addr || !mdata_addr)
 		{
 			LOG(WARNING) << "copy_model_with_new_textures: required symbols missing";
 			return false;
@@ -254,8 +253,7 @@ namespace lua::hades::data
 			return false;
 		}
 
-		sgg::HashGuid stock_entry_guid{};
-		Lookup(&stock_entry_guid, stock_entry.c_str(), stock_entry.size());
+		sgg::HashGuid stock_entry_guid{ .mId = get_hash_guid_from_string(stock_entry) };
 		if (!stock_entry_guid.mId)
 		{
 			LOG(WARNING) << "copy_model_with_new_textures: unknown entry " << stock_entry;
@@ -318,8 +316,7 @@ namespace lua::hades::data
 				continue;
 			}
 
-			sgg::HashGuid mesh{};
-			Lookup(&mesh, mesh_name.c_str(), mesh_name.size());
+			sgg::HashGuid mesh{ .mId = get_hash_guid_from_string(mesh_name) };
 			if (!mesh.mId)
 			{
 				LOG(WARNING) << "copy_model_with_new_textures: unknown mesh name " << mesh_name;
