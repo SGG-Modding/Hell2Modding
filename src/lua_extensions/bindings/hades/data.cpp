@@ -212,18 +212,16 @@ namespace lua::hades::data
 
 	static std::mutex g_model_entry_mutex;
 
-	struct ModelEntryTextureSet
-	{
-		struct MeshTexture
-		{
-			std::string mesh_name;
-			std::string texture;
-		};
-		std::vector<MeshTexture> mesh_texture_map;
-		std::string shared_texture;
-	};
-
-	static bool clone_model_entry_impl(const std::string& stock_entry, const std::string& new_entry, const ModelEntryTextureSet& textures)
+	// Lua API: Function
+	// Table: data
+	// Name: clone_model_entry
+	// Param: stock_entry: string: Mesh entry to copy, e.g. "HecateHub_Mesh".
+	// Param: new_entry: string: Name of the new entry, e.g. "HecateHub_Alt1_Mesh".
+	// Param: textures: table: Texture asset name to swap for each mesh in the model entry.
+	// Returns: boolean: true if `new_entry` now holds a fresh clone of `stock_entry`.
+	// Creates `new_entry` as an independent copy of `stock_entry` that uses the same rig and animations but different textures. 
+	// Meant to be used as input to the "GrannyModel" field in various places that require it.
+	static bool clone_model_entry(const std::string& stock_entry, const std::string& new_entry, sol::table mesh_name_texture_name_table)
 	{
 		static auto Lookup = *big::hades2_symbol_to_address["sgg::HashGuid::Lookup"].as_func<sgg::HashGuid*(sgg::HashGuid*, const char*, size_t)>();
 		static auto StringIntern = *big::hades2_symbol_to_address["sgg::HashGuid::StringIntern"].as_func<uint32_t(const char*, size_t)>();
@@ -295,31 +293,31 @@ namespace lua::hades::data
 		sgg::ModelData& clone = (*mdata)[new_entry_guid];
 		std::unordered_map<HashGuidIdType, sgg::HashGuid> mesh_texture_map;
 
-		for (const auto& entry : textures.mesh_texture_map)
+		for (const auto& [k, v] : mesh_name_texture_name_table)
 		{
-			if (entry.texture.empty())
+			if (!k.is<std::string>() || !v.is<std::string>())
 			{
-				LOG(WARNING) << "clone_model_entry: empty texture name for mesh " << entry.mesh_name;
+				continue;
+			}
+
+			auto mesh_name = k.as<std::string>();
+			auto texture_name = v.as<std::string>();
+
+			if (texture_name.empty())
+			{
+				LOG(WARNING) << "clone_model_entry: empty texture name for mesh " << mesh_name;
 				continue;
 			}
 
 			sgg::HashGuid mesh{};
-			Lookup(&mesh, entry.mesh_name.c_str(), entry.mesh_name.size());
+			Lookup(&mesh, mesh_name.c_str(), mesh_name.size());
 			if (!mesh.mId)
 			{
-				LOG(WARNING) << "clone_model_entry: unknown mesh name " << entry.mesh_name;
+				LOG(WARNING) << "clone_model_entry: unknown mesh name " << mesh_name;
 				continue;
 			}
 
-			mesh_texture_map[mesh.mId].mId =
-				StringIntern(entry.texture.c_str(), entry.texture.size());
-		}
-
-		// The string overload: one texture for every main mesh.
-		sgg::HashGuid shared{};
-		if (!textures.shared_texture.empty())
-		{
-			shared.mId = StringIntern(textures.shared_texture.c_str(), textures.shared_texture.size());
+			mesh_texture_map[mesh.mId].mId = StringIntern(texture_name.c_str(), texture_name.size());
 		}
 
 		for (size_t i = 0; i < clone.mMeshes.size(); i++)
@@ -337,10 +335,6 @@ namespace lua::hades::data
 			{
 				tex = it->second;
 			}
-			else if (shared.mId)
-			{
-				tex = shared;
-			}
 			if (!tex.mId)
 			{
 				continue;
@@ -355,39 +349,6 @@ namespace lua::hades::data
 		LOG(INFO) << "clone_model_entry: " << "entry " << new_entry << " from " << stock_entry;
 
 		return true;
-	}
-
-	// Lua API: Function
-	// Table: data
-	// Name: clone_model_entry
-	// Param: stock_entry: string: Mesh entry to copy, e.g. "HecateHub_Mesh".
-	// Param: new_entry: string: Name of the new entry, e.g. "HecateHub_Alt1_Mesh".
-	// Param: textures: string|table: Texture asset name(s) to swap to for each mesh. A string applies to every main mesh.
-	// Returns: boolean: true if `new_entry` now holds a fresh clone of `stock_entry`.
-	// Creates `new_entry` as an independent copy of `stock_entry` that uses
-	// the same rig and animations but different textures.
-	static bool clone_model_entry_shared(const std::string& stock_entry, const std::string& new_entry, const std::string& texture)
-	{
-		ModelEntryTextureSet textures;
-		textures.shared_texture = texture;
-		return clone_model_entry_impl(stock_entry, new_entry, textures);
-	}
-
-	static bool clone_model_entry_texture_map(const std::string& stock_entry, const std::string& new_entry, const sol::optional<sol::table>& table)
-	{
-		ModelEntryTextureSet textures;
-		if (table)
-		{
-			for (const auto& [k, v] : *table)
-			{
-				if (!k.is<std::string>() || !v.is<std::string>())
-				{
-					continue;
-				}
-				textures.mesh_texture_map.push_back({ k.as<std::string>(), v.as<std::string>() });
-			}
-		}
-		return clone_model_entry_impl(stock_entry, new_entry, textures);
 	}
 
 	static std::unordered_map<void*, std::filesystem::path> g_sjson_FileStream_to_filepath;
@@ -722,7 +683,7 @@ namespace lua::hades::data
 		ns.set_function("add_granny_file", add_granny_file);
 		ns.set_function("add_package_file", add_package_file);
 
-		ns.set_function("clone_model_entry", sol::overload(clone_model_entry_shared, clone_model_entry_texture_map));
+		ns.set_function("clone_model_entry", clone_model_entry);
 
 		// Lua API: Field
 		// Table: data
