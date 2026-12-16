@@ -221,11 +221,12 @@ namespace lua::hades::data
 	// Returns: boolean: true if `new_entry` now holds a fresh clone of `stock_entry`.
 	// Creates `new_entry` as an independent copy of `stock_entry` that uses the same rig and animations but different textures. 
 	// The `new_entry` created is meant to be used as input to the "GrannyModel" field in places where a "GrannyTexture" override would not suffice.
+	//
 	// **Example Usage:**
 	// ```lua
 	// local success = rom.data.copy_model_with_new_textures("Nemesis_Mesh", "Nemesis_ModdedCopy_Mesh", {
-	//		["Nemesis_Rig:Nemesis_MeshShape"] = "GR2/NemesisModdedSword_Color",
-    //    	["Nemesis_Rig:NemesisSword_MeshShape"] = "GR2/NemesisModded_Color",
+	//      ["Nemesis_Rig:Nemesis_MeshShape"] = "GR2/NemesisModded_Color",
+    //      ["Nemesis_Rig:NemesisSword_MeshShape"] = "GR2/NemesisModdedSword_Color",
 	// })
 	// rom.game.SetThingProperty({ Property = "GrannyModel", Value = "Nemesis_ModdedCopy_Mesh", DestinationId = nemesis_id,})
 	// ```
@@ -349,7 +350,7 @@ namespace lua::hades::data
 			}
 
 			mesh.mTextureName = tex;
-			// let engine's GetTexture handle this
+			// let the game's sgg::GameAssetManager::GetTexture handle this
 			mesh.mTextureHandle = 0;
 			LOG(INFO) << "copy_model_with_new_textures: mesh " << get_string_from_hash_guid(mesh.mName.mId) << " with texture " << get_string_from_hash_guid(tex.mId);
 		}
