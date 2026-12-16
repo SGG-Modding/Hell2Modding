@@ -55,6 +55,23 @@ function data.add_granny_file(filename, full_path) end
 ---@param full_path string The full filesystem path to the file.
 function data.add_package_file(filename, full_path) end
 
+-- Creates `new_entry` as an independent copy of `stock_entry` that uses the same rig and animations but different textures.
+--The `new_entry` created is meant to be used as input to the "GrannyModel" field in places where a "GrannyTexture" override would not suffice.
+--
+--**Example Usage:**
+--```lua
+--local success = rom.rom.data.copy_model_with_new_textures("Nemesis_Mesh", "Nemesis_ModdedCopy_Mesh", {
+--      ["Nemesis_Rig:Nemesis_MeshShape"] = "GR2/NemesisModded_Color",
+--      ["Nemesis_Rig:NemesisSword_MeshShape"] = "GR2/NemesisModdedSword_Color",
+--})
+--rom.game.SetThingProperty({ Property = "GrannyModel", Value = "Nemesis_ModdedCopy_Mesh", DestinationId = nemesis_id,})
+--```
+---@param stock_entry string Mesh entry to copy, e.g. "HecateHub_Mesh".
+---@param new_entry string Name of the new entry, e.g. "HecateHub_Alt1_Mesh".
+---@param textures table Texture asset name to swap for each mesh in the model entry.
+---@return boolean # true if `new_entry` now holds a fresh clone of `stock_entry`.
+function data.copy_model_with_new_textures(stock_entry, new_entry, textures) end
+
 ---@param function function Function called when game data file is read. The function must match signature: (string (file_path_being_read), string (file_content_buffer)) -> returns nothing (nil) or the new file buffer (string)
 ---@param file_path_being_read string optional. Use only if you want your lua function to be called for a given file_path.
 function data.on_sjson_read_as_string(function, file_path_being_read) end

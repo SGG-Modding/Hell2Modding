@@ -9,7 +9,7 @@ Value: "Hell2Modding-SJSON"
 
 - Type: `string`
 
-## Functions (18)
+## Functions (19)
 
 ### `get_string_from_hash_guid(hash_guid)`
 
@@ -113,6 +113,33 @@ rom.rom.data.add_package_file("MyMod.pkg_manifest", "C:/path/to/plugins_data/MyM
 **Example Usage:**
 ```lua
 rom.data.add_package_file(filename, full_path)
+```
+
+### `copy_model_with_new_textures(stock_entry, new_entry, textures)`
+
+Creates `new_entry` as an independent copy of `stock_entry` that uses the same rig and animations but different textures.
+The `new_entry` created is meant to be used as input to the "GrannyModel" field in places where a "GrannyTexture" override would not suffice.
+
+**Example Usage:**
+```lua
+local success = rom.rom.data.copy_model_with_new_textures("Nemesis_Mesh", "Nemesis_ModdedCopy_Mesh", {
+      ["Nemesis_Rig:Nemesis_MeshShape"] = "GR2/NemesisModded_Color",
+      ["Nemesis_Rig:NemesisSword_MeshShape"] = "GR2/NemesisModdedSword_Color",
+})
+rom.game.SetThingProperty({ Property = "GrannyModel", Value = "Nemesis_ModdedCopy_Mesh", DestinationId = nemesis_id,})
+```
+
+- **Parameters:**
+  - `stock_entry` (string): Mesh entry to copy, e.g. "HecateHub_Mesh".
+  - `new_entry` (string): Name of the new entry, e.g. "HecateHub_Alt1_Mesh".
+  - `textures` (table): Texture asset name to swap for each mesh in the model entry.
+
+- **Returns:**
+  - `boolean`: true if `new_entry` now holds a fresh clone of `stock_entry`.
+
+**Example Usage:**
+```lua
+boolean = rom.data.copy_model_with_new_textures(stock_entry, new_entry, textures)
 ```
 
 ### `on_sjson_read_as_string(function, file_path_being_read)`

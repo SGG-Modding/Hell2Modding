@@ -210,7 +210,155 @@ namespace lua::hades::data
 		LOG(INFO) << "Adding to package files (runtime): " << full_path;
 	}
 
+	static std::mutex g_model_entry_mutex;
+
+	// Lua API: Function
+	// Table: data
+	// Name: copy_model_with_new_textures
+	// Param: stock_entry: string: Mesh entry to copy, e.g. "HecateHub_Mesh".
+	// Param: new_entry: string: Name of the new entry, e.g. "HecateHub_Alt1_Mesh".
+	// Param: textures: table: Texture asset name to swap for each mesh in the model entry.
+	// Returns: boolean: true if `new_entry` now holds a fresh clone of `stock_entry`.
+	// Creates `new_entry` as an independent copy of `stock_entry` that uses the same rig and animations but different textures. 
+	// The `new_entry` created is meant to be used as input to the "GrannyModel" field in places where a "GrannyTexture" override would not suffice.
+	//
+	// **Example Usage:**
+	// ```lua
+	// local success = rom.data.copy_model_with_new_textures("Nemesis_Mesh", "Nemesis_ModdedCopy_Mesh", {
+	//      ["Nemesis_Rig:Nemesis_MeshShape"] = "GR2/NemesisModded_Color",
+    //      ["Nemesis_Rig:NemesisSword_MeshShape"] = "GR2/NemesisModdedSword_Color",
+	// })
+	// rom.game.SetThingProperty({ Property = "GrannyModel", Value = "Nemesis_ModdedCopy_Mesh", DestinationId = nemesis_id,})
+	// ```
+	static bool copy_model_with_new_textures(const std::string& stock_entry, const std::string& new_entry, sol::table mesh_name_texture_name_table)
+	{
+		static auto StringIntern = *big::hades2_symbol_to_address["sgg::HashGuid::StringIntern"].as_func<uint32_t(const char*, size_t)>();
+
+		auto files_addr = big::hades2_symbol_to_address["sgg::Granny3D::mModelFiles"];
+		auto mdata_addr = big::hades2_symbol_to_address["sgg::Granny3D::mModelData"];
+		if (!StringIntern || !files_addr || !mdata_addr)
+		{
+			LOG(WARNING) << "copy_model_with_new_textures: required symbols missing";
+			return false;
+		}
+
+		if (new_entry.empty())
+		{
+			LOG(WARNING) << "copy_model_with_new_textures: empty new entry name";
+			return false;
+		}
+		if (new_entry == stock_entry)
+		{
+			LOG(WARNING) << "copy_model_with_new_textures: new entry name is the stock entry name";
+			return false;
+		}
+
+		sgg::HashGuid stock_entry_guid{ .mId = get_hash_guid_from_string(stock_entry) };
+		if (!stock_entry_guid.mId)
+		{
+			LOG(WARNING) << "copy_model_with_new_textures: unknown entry " << stock_entry;
+			return false;
+		}
+
+		sgg::HashGuid new_entry_guid{};
+		new_entry_guid.mId = StringIntern(new_entry.c_str(), new_entry.size());
+		if (!new_entry_guid.mId)
+		{
+			LOG(WARNING) << "copy_model_with_new_textures: could not intern " << new_entry;
+			return false;
+		}
+
+		auto* files = files_addr.as<sgg::GrannyFileMap*>();
+		auto* mdata = mdata_addr.as<sgg::ModelDataMap*>();
+
+		std::scoped_lock l(g_model_entry_mutex);
+
+		auto stock_md = mdata->find(stock_entry_guid);
+		if (stock_md == mdata->end())
+		{
+			LOG(WARNING) << "copy_model_with_new_textures: entry " << stock_entry << " has no model data";
+			return false;
+		}
+
+		const sgg::ModelData& src = stock_md->second;
+		if (src.mMeshes.empty())
+		{
+			LOG(WARNING) << "copy_model_with_new_textures: entry " << stock_entry << " has no meshes";
+			return false;
+		}
+
+		auto stock_file = files->find(stock_entry_guid);
+		if (stock_file == files->end())
+		{
+			LOG(WARNING) << "copy_model_with_new_textures: entry " << stock_entry << " has no Granny file";
+			return false;
+		}
+
+		(*files)[new_entry_guid] = stock_file->second;
+		(*mdata)[new_entry_guid] = src;
+
+		sgg::ModelData& clone = (*mdata)[new_entry_guid];
+		std::unordered_map<HashGuidIdType, sgg::HashGuid> mesh_texture_map;
+
+		for (const auto& [k, v] : mesh_name_texture_name_table)
+		{
+			if (!k.is<std::string>() || !v.is<std::string>())
+			{
+				continue;
+			}
+
+			auto mesh_name = k.as<std::string>();
+			auto texture_name = v.as<std::string>();
+
+			if (texture_name.empty())
+			{
+				LOG(WARNING) << "copy_model_with_new_textures: empty texture name for mesh " << mesh_name;
+				continue;
+			}
+
+			sgg::HashGuid mesh{ .mId = get_hash_guid_from_string(mesh_name) };
+			if (!mesh.mId)
+			{
+				LOG(WARNING) << "copy_model_with_new_textures: unknown mesh name " << mesh_name;
+				continue;
+			}
+
+			mesh_texture_map[mesh.mId].mId = StringIntern(texture_name.c_str(), texture_name.size());
+		}
+
+		for (size_t i = 0; i < clone.mMeshes.size(); i++)
+		{
+			sgg::GrannyMeshData& mesh = clone.mMeshes[i];
+
+			// only process "Normal" model
+			if (mesh.mType != 0)
+			{
+				continue;
+			}
+
+			sgg::HashGuid tex{};
+			if (const auto it = mesh_texture_map.find(mesh.mName.mId); it != mesh_texture_map.end())
+			{
+				tex = it->second;
+			}
+			if (!tex.mId)
+			{
+				continue;
+			}
+
+			mesh.mTextureName = tex;
+			// let the game's sgg::GameAssetManager::GetTexture handle this
+			mesh.mTextureHandle = 0;
+			LOG(INFO) << "copy_model_with_new_textures: mesh " << get_string_from_hash_guid(mesh.mName.mId) << " with texture " << get_string_from_hash_guid(tex.mId);
+		}
+
+		LOG(INFO) << "copy_model_with_new_textures: " << "entry " << new_entry << " from " << stock_entry;
+
+		return true;
+	}
+
 	static std::unordered_map<void*, std::filesystem::path> g_sjson_FileStream_to_filepath;
+
 	static constexpr size_t g_sjson_size_multiplier_for_patches = 8;
 
 	static size_t hook_FileStreamGetFileSize(uintptr_t pFile)
@@ -540,6 +688,8 @@ namespace lua::hades::data
 		ns.set_function("load_package_overrides_set", load_package_overrides_set);
 		ns.set_function("add_granny_file", add_granny_file);
 		ns.set_function("add_package_file", add_package_file);
+
+		ns.set_function("copy_model_with_new_textures", copy_model_with_new_textures);
 
 		// Lua API: Field
 		// Table: data
