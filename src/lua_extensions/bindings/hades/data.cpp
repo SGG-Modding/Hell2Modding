@@ -214,14 +214,22 @@ namespace lua::hades::data
 
 	// Lua API: Function
 	// Table: data
-	// Name: clone_model_entry
+	// Name: copy_model_with_new_textures
 	// Param: stock_entry: string: Mesh entry to copy, e.g. "HecateHub_Mesh".
 	// Param: new_entry: string: Name of the new entry, e.g. "HecateHub_Alt1_Mesh".
 	// Param: textures: table: Texture asset name to swap for each mesh in the model entry.
 	// Returns: boolean: true if `new_entry` now holds a fresh clone of `stock_entry`.
 	// Creates `new_entry` as an independent copy of `stock_entry` that uses the same rig and animations but different textures. 
-	// Meant to be used as input to the "GrannyModel" field in various places that require it.
-	static bool clone_model_entry(const std::string& stock_entry, const std::string& new_entry, sol::table mesh_name_texture_name_table)
+	// The `new_entry` created is meant to be used as input to the "GrannyModel" field in places where a "GrannyTexture" override would not suffice.
+	// **Example Usage:**
+	// ```lua
+	// local success = rom.data.copy_model_with_new_textures("Nemesis_Mesh", "Nemesis_ModdedCopy_Mesh", {
+	//		["Nemesis_Rig:Nemesis_MeshShape"] = "GR2/NemesisModdedSword_Color",
+    //    	["Nemesis_Rig:NemesisSword_MeshShape"] = "GR2/NemesisModded_Color",
+	// })
+	// rom.game.SetThingProperty({ Property = "GrannyModel", Value = "Nemesis_ModdedCopy_Mesh", DestinationId = nemesis_id,})
+	// ```
+	static bool copy_model_with_new_textures(const std::string& stock_entry, const std::string& new_entry, sol::table mesh_name_texture_name_table)
 	{
 		static auto Lookup = *big::hades2_symbol_to_address["sgg::HashGuid::Lookup"].as_func<sgg::HashGuid*(sgg::HashGuid*, const char*, size_t)>();
 		static auto StringIntern = *big::hades2_symbol_to_address["sgg::HashGuid::StringIntern"].as_func<uint32_t(const char*, size_t)>();
@@ -230,18 +238,18 @@ namespace lua::hades::data
 		auto mdata_addr = big::hades2_symbol_to_address["sgg::Granny3D::mModelData"];
 		if (!Lookup || !StringIntern || !files_addr || !mdata_addr)
 		{
-			LOG(WARNING) << "clone_model_entry: required symbols missing";
+			LOG(WARNING) << "copy_model_with_new_textures: required symbols missing";
 			return false;
 		}
 
 		if (new_entry.empty())
 		{
-			LOG(WARNING) << "clone_model_entry: empty new entry name";
+			LOG(WARNING) << "copy_model_with_new_textures: empty new entry name";
 			return false;
 		}
 		if (new_entry == stock_entry)
 		{
-			LOG(WARNING) << "clone_model_entry: new entry name is the stock entry name";
+			LOG(WARNING) << "copy_model_with_new_textures: new entry name is the stock entry name";
 			return false;
 		}
 
@@ -249,7 +257,7 @@ namespace lua::hades::data
 		Lookup(&stock_entry_guid, stock_entry.c_str(), stock_entry.size());
 		if (!stock_entry_guid.mId)
 		{
-			LOG(WARNING) << "clone_model_entry: unknown entry " << stock_entry;
+			LOG(WARNING) << "copy_model_with_new_textures: unknown entry " << stock_entry;
 			return false;
 		}
 
@@ -257,7 +265,7 @@ namespace lua::hades::data
 		new_entry_guid.mId = StringIntern(new_entry.c_str(), new_entry.size());
 		if (!new_entry_guid.mId)
 		{
-			LOG(WARNING) << "clone_model_entry: could not intern " << new_entry;
+			LOG(WARNING) << "copy_model_with_new_textures: could not intern " << new_entry;
 			return false;
 		}
 
@@ -269,21 +277,21 @@ namespace lua::hades::data
 		auto stock_md = mdata->find(stock_entry_guid);
 		if (stock_md == mdata->end())
 		{
-			LOG(WARNING) << "clone_model_entry: entry " << stock_entry << " has no model data";
+			LOG(WARNING) << "copy_model_with_new_textures: entry " << stock_entry << " has no model data";
 			return false;
 		}
 
 		const sgg::ModelData& src = stock_md->second;
 		if (src.mMeshes.empty())
 		{
-			LOG(WARNING) << "clone_model_entry: entry " << stock_entry << " has no meshes";
+			LOG(WARNING) << "copy_model_with_new_textures: entry " << stock_entry << " has no meshes";
 			return false;
 		}
 
 		auto stock_file = files->find(stock_entry_guid);
 		if (stock_file == files->end())
 		{
-			LOG(WARNING) << "clone_model_entry: entry " << stock_entry << " has no Granny file";
+			LOG(WARNING) << "copy_model_with_new_textures: entry " << stock_entry << " has no Granny file";
 			return false;
 		}
 
@@ -305,7 +313,7 @@ namespace lua::hades::data
 
 			if (texture_name.empty())
 			{
-				LOG(WARNING) << "clone_model_entry: empty texture name for mesh " << mesh_name;
+				LOG(WARNING) << "copy_model_with_new_textures: empty texture name for mesh " << mesh_name;
 				continue;
 			}
 
@@ -313,7 +321,7 @@ namespace lua::hades::data
 			Lookup(&mesh, mesh_name.c_str(), mesh_name.size());
 			if (!mesh.mId)
 			{
-				LOG(WARNING) << "clone_model_entry: unknown mesh name " << mesh_name;
+				LOG(WARNING) << "copy_model_with_new_textures: unknown mesh name " << mesh_name;
 				continue;
 			}
 
@@ -343,10 +351,10 @@ namespace lua::hades::data
 			mesh.mTextureName = tex;
 			// let engine's GetTexture handle this
 			mesh.mTextureHandle = 0;
-			LOG(INFO) << "clone_model_entry: mesh " << get_string_from_hash_guid(mesh.mName.mId) << " with texture " << get_string_from_hash_guid(tex.mId);
+			LOG(INFO) << "copy_model_with_new_textures: mesh " << get_string_from_hash_guid(mesh.mName.mId) << " with texture " << get_string_from_hash_guid(tex.mId);
 		}
 
-		LOG(INFO) << "clone_model_entry: " << "entry " << new_entry << " from " << stock_entry;
+		LOG(INFO) << "copy_model_with_new_textures: " << "entry " << new_entry << " from " << stock_entry;
 
 		return true;
 	}
@@ -683,7 +691,7 @@ namespace lua::hades::data
 		ns.set_function("add_granny_file", add_granny_file);
 		ns.set_function("add_package_file", add_package_file);
 
-		ns.set_function("clone_model_entry", clone_model_entry);
+		ns.set_function("copy_model_with_new_textures", copy_model_with_new_textures);
 
 		// Lua API: Field
 		// Table: data
