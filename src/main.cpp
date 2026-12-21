@@ -1667,6 +1667,21 @@ int ends_with(const char *str, const char *suffix)
 	return strncmp(str + lenstr - lensuffix, suffix, lensuffix) == 0;
 }
 
+static bool ends_with_ci(const char *str, const char *suffix)
+{
+	if (!str || !suffix)
+	{
+		return false;
+	}
+	size_t lenstr    = strlen(str);
+	size_t lensuffix = strlen(suffix);
+	if (lensuffix > lenstr)
+	{
+		return false;
+	}
+	return _strnicmp(str + lenstr - lensuffix, suffix, lensuffix) == 0;
+}
+
 static bool extension_matches(const char *first, const char *second)
 {
 	auto get_extension = [](const char *str) -> std::string_view
@@ -1929,14 +1944,27 @@ static void hook_fsAppendPathComponent(const char *basePath, const char *pathCom
 
 		{
 			std::shared_lock lock(g_plugin_files_mutex);
-			for (const auto &[filename, full_file_path] : additional_granny_files)
+			if (!additional_granny_files.empty())
 			{
-				if (strcmp(pathComponent, filename.c_str()) == 0)
+				const char *granny_name = pathComponent;
+				if (const char *slash = strrchr(granny_name, '/'))
 				{
-					LOG(DEBUG) << pathComponent << " | " << filename << " | " << full_file_path;
+					granny_name = slash + 1;
+				}
+				if (const char *backslash = strrchr(granny_name, '\\'))
+				{
+					granny_name = backslash + 1;
+				}
 
-					strcpy(output, full_file_path.c_str());
-					break;
+				for (const auto &[filename, full_file_path] : additional_granny_files)
+				{
+					if (_stricmp(granny_name, filename.c_str()) == 0)
+					{
+						LOG(DEBUG) << pathComponent << " | " << filename << " | " << full_file_path;
+
+						strcpy(output, full_file_path.c_str());
+						break;
+					}
 				}
 			}
 		}
@@ -2035,6 +2063,7 @@ static void hook_fsGetFilesWithExtension(PVOID resourceDir, const char *subDirec
 	bool has_pkg_manifest = false;
 	bool has_pkg          = false;
 	bool has_gpk          = false;
+	bool has_sdb          = false;
 	for (const auto &xd : *out)
 	{
 		if (ends_with(xd.c_str(), ".pkg_manifest"))
@@ -2047,9 +2076,14 @@ static void hook_fsGetFilesWithExtension(PVOID resourceDir, const char *subDirec
 			has_pkg = true;
 		}
 
-		if (ends_with(xd.c_str(), ".gpk"))
+		if (ends_with_ci(xd.c_str(), ".gpk"))
 		{
 			has_gpk = true;
+		}
+
+		if (ends_with_ci(xd.c_str(), ".sdb"))
+		{
+			has_sdb = true;
 		}
 	}
 
@@ -2077,11 +2111,22 @@ static void hook_fsGetFilesWithExtension(PVOID resourceDir, const char *subDirec
 			}
 		}
 
-		if (has_gpk)
+		if (has_gpk || has_sdb)
 		{
+			std::unordered_set<std::string> existing;
+			for (const auto &f : *out)
+			{
+				existing.insert(big::string::to_lower(std::string(f.c_str())));
+			}
+
 			for (const auto &[filename, full_file_path] : additional_granny_files)
 			{
-				out->push_back(filename.c_str());
+				const bool match = (has_gpk && ends_with_ci(filename.c_str(), ".gpk"))
+				                || (has_sdb && ends_with_ci(filename.c_str(), ".sdb"));
+				if (match && existing.insert(big::string::to_lower(filename)).second)
+				{
+					out->push_back(filename.c_str());
+				}
 			}
 		}
 	}
@@ -3355,12 +3400,31 @@ extern "C" __declspec(dllexport) void my_main()
 
 				LOG(INFO) << "Adding to package files: " << full_path;
 			}
-			else if (ends_with((char *)entry.path().u8string().c_str(), ".gpk"))
+			else if (entry.is_regular_file()
+			         && (ends_with_ci((char *)entry.path().u8string().c_str(), ".gpk")
+			             || ends_with_ci((char *)entry.path().u8string().c_str(), ".sdb")))
 			{
-				additional_granny_files.emplace((char *)entry.path().filename().u8string().c_str(),
-				                                (char *)entry.path().u8string().c_str());
+				auto filename  = std::string((char *)entry.path().filename().u8string().c_str());
+				auto full_path = std::string((char *)entry.path().u8string().c_str());
 
-				LOG(INFO) << "Adding to granny files: " << (char *)entry.path().u8string().c_str();
+				bool already_registered = false;
+				for (const auto &[existing_filename, existing_path] : additional_granny_files)
+				{
+					if (_stricmp(existing_filename.c_str(), filename.c_str()) == 0)
+					{
+						LOG(WARNING) << "Granny file '" << filename << "' already registered from '" << existing_path
+						             << "', ignoring '" << full_path << "'";
+						already_registered = true;
+						break;
+					}
+				}
+
+				if (!already_registered)
+				{
+					additional_granny_files.emplace(std::move(filename), full_path);
+
+					LOG(INFO) << "Adding to granny files: " << full_path;
+				}
 			}
 			else if (entry.path().extension() == ".map_text" || entry.path().extension() == ".thing_bin")
 			{

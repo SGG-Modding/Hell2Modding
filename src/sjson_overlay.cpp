@@ -33,8 +33,8 @@ namespace sjson_overlay
 	bool replaces_vanilla_file(const std::string& absolute_path, std::filesystem::path& vanilla_path)
 	{
 		// Vanilla ships the same filenames in both resolutions, so one directory is enough.
-		// We explicitly do not check .gpk files as the only way mods currently are able to modify models
-		// is to replace the vanilla .gpk file.
+		// We explicitly do not check .gpk or .sdb files as the only way mods currently are able to modify models
+		// is to replace the vanilla .gpk and .sdb files.
 		static const std::pair<const char*, const char*> content_directories[] = {
 		    {".map_text",     "Maps"            },
 		    {".thing_bin",    "Maps/bin"        },
