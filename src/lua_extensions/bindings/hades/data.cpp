@@ -29,7 +29,7 @@ extern std::unordered_map<std::string, std::string> additional_map_files;
 
 extern int ends_with(const char* str, const char* suffix);
 
-// Defined in main.cpp: file redirect maps for custom GPK/PKG assets
+// Defined in main.cpp: file redirect maps for custom GPK/SDB/PKG assets
 extern std::unordered_map<std::string, std::string> additional_granny_files;
 
 namespace lua::hades::data
@@ -160,19 +160,29 @@ namespace lua::hades::data
 	// Lua API: Function
 	// Table: data
 	// Name: add_granny_file
-	// Param: filename: string: The GPK filename (e.g. "Melinoe.gpk").
-	// Param: full_path: string: The full filesystem path to the GPK file.
-	// Registers a custom GPK file for file-redirection at runtime, allowing
-	// hot-loading of GPK assets that were not present during initial scan.
+	// Param: filename: string: The GPK or SDB filename (e.g. "Melinoe.gpk", "Melinoe.sdb").
+	// Param: full_path: string: The full filesystem path to the GPK or SDB file.
+	// Registers a custom GPK or SDB file for file-redirection at runtime, allowing
+	// hot-loading of Granny assets that were not present during initial scan.
 	//
 	// **Example Usage:**
 	// ```lua
 	// rom.data.add_granny_file("Melinoe.gpk", "C:/path/to/plugins_data/CG3HBuilder/Melinoe.gpk")
+	// rom.data.add_granny_file("Melinoe.sdb", "C:/path/to/plugins_data/CG3HBuilder/Melinoe.sdb")
 	// ```
 	static void add_granny_file(const std::string& filename, const std::string& full_path)
 	{
 		// Explicitly not checking for duplicates/overrides as the only way mods currently work are by
-		// replacing vanilla .gpk files.
+		// replacing vanilla .gpk and .sdb files.
+		std::unique_lock lock(g_plugin_files_mutex);
+		for (auto it = additional_granny_files.begin(); it != additional_granny_files.end(); ++it)
+		{
+			if (_stricmp(it->first.c_str(), filename.c_str()) == 0)
+			{
+				additional_granny_files.erase(it);
+				break;
+			}
+		}
 		additional_granny_files[filename] = full_path;
 		LOG(INFO) << "Adding to granny files (runtime): " << full_path;
 	}
