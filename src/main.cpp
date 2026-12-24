@@ -3250,6 +3250,11 @@ extern "C" __declspec(dllexport) void my_main()
 	    "'blank mesh' prop.  Lives in the DX12 upload heap (system RAM, "
 	    "not VRAM).  Applied at DLL attach: restart to change.");
 
+	static auto vertex_pool_2_mb = big::config::general->bind(
+	    "Pool Sizes", "Static Vertex Pool_2 (MB)", 20,
+	    "Static vertex buffer pool allocated per shader effect.  Game "
+	    "default is 10 MB.  Raise together with the previous vertex pool.");
+
 	static auto index_pool_mb = big::config::general->bind(
 	    "Pool Sizes", "Static Index Pool (MB)", 64,
 	    "Static index buffer pool allocated once globally.  Game default "
@@ -3301,12 +3306,18 @@ extern "C" __declspec(dllexport) void my_main()
 	};
 
 	const uint32_t vertex_target = (uint32_t)vertex_pool_mb->get_value() << 20;
+	const uint32_t vertex_target_2 = (uint32_t)vertex_pool_2_mb->get_value() << 20;
 	const uint32_t index_target  = (uint32_t)index_pool_mb->get_value()  << 20;
 
 	patch_pool_size("Vertex Pool",
 	    "48 C7 44 24 20 00 00 00 04 E8",
 	    "mov [rsp+0x20], 64MB (vertex pool size in sgg::addShaderEffect)",
 	    0x04000000u, vertex_target);
+
+	patch_pool_size("Vertex Pool_2",
+	    "48 C7 44 24 20 00 00 A0 00 E8",
+	    "mov [rsp+0x20], 10MB (vertex pool size in sgg::addShaderEffect)",
+	    0x00A00000u, vertex_target_2);
 
 	patch_pool_size("Index Pool",
 	    "48 C7 44 24 40 00 00 00 02 48",
